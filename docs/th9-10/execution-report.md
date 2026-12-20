@@ -22,3 +22,15 @@ Tài liệu này phân biệt **kết quả lịch sử** và **lượt nghiệm
 ### Khi chạy lại
 
 Ghi từng case ở một dòng riêng: ID, expected, actual, HTTP status (nếu có), trạng thái, evidence, nguyên nhân nếu fail, và lần chạy lại. Ghi SHA, môi trường, project, thời gian, lệnh và exit code. Loại thông tin xác thực và dữ liệu cá nhân khỏi bằng chứng trước khi chia sẻ. Dùng `BLOCKED` khi thiếu điều kiện, `NOT_RUN` khi chưa chạy; không gộp hai loại hoặc biến thành PASS. Không tự retry thao tác chuyển tiền.
+
+### BANK-16 · Kết quả trước/sau ở lớp HTTP stub
+
+- Baseline: chạy đúng test `AccountPreflightTest#forwardsTheSameRequestIdToBothAccountOperations` trên mã Transfer cũ, 1 ca fail vì response thiếu `X-Request-Id`.
+- Thay đổi: Transfer nhận UUID hợp lệ hoặc tự tạo ID, trả ID trong response và truyền cùng ID sang hai lượt tra Account. Trong cấu hình demo, dùng cả tên header cũ để Account tiếp tục ghi log qua bộ trace sẵn có. Không đổi chính sách retry hay quyền truy cập.
+- Sau sửa: chạy `mvn -f transfer-service/pom.xml test` trên Java 17 (môi trường thử nạp Byte Buddy bằng `-javaagent`), 39/39 test, 0 lỗi/skip. Test kiểm tra cả response và hai request đi đến HTTP stub.
+- Mức Compose thật: workflow **TH9-10 Compose outage checks** chạy thêm BANK-16, chỉ xác nhận đạt khi quan sát cùng UUID ở response và log của cả Transfer lẫn Account.
+
+### Lượt Compose đầu tiên trên GitHub Actions
+
+- [Run 50646587688, revision `b0f3375`](https://github.com/anhpd-glinteco/banking-microservices/actions/runs/50646587688): Compose dựng thành công; BANK-10, BANK-12, BANK-13 **PASS**; BANK-14 **FAIL** tại assertion đếm mọi event theo transaction ID. BANK-16 chưa có trong revision này.
+- History ghi nhiều event của cùng Saga. Đã sửa oracle BANK-14: chỉ đếm một event kết thúc `TRANSFER_COMPLETED`, không lặp event ID, vẫn giữ từng dòng lịch sử cũ. Chờ chạy lại; không đổi PASS cho kết quả cũ.

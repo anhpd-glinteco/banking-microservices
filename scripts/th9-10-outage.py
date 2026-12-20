@@ -5,6 +5,7 @@ import json
 import re
 import runpy
 import time
+import uuid
 from decimal import Decimal
 from pathlib import Path
 
@@ -73,7 +74,7 @@ class OutageRun(DeploymentRun):
         reference = self._history(a)
         self._require(reference.status == 200 and isinstance(reference.body, list) and reference.body,
                       "No reference History record.")
-        self.previous_ids = {row["transactionId"] for row in reference.body}
+        self.previous_ids = {row["id"] for row in reference.body}
         self._compose("stop", "transaction-history-service")
         # Retry only observation GET, never the write. Allow discovery caches to converge.
         def unavailable():
@@ -97,13 +98,34 @@ class OutageRun(DeploymentRun):
             r = self._history(self.accounts["alice"])
             if r.status != 200 or not isinstance(r.body, list):
                 return None
-            ids = [row["transactionId"] for row in r.body]
-            if not self.previous_ids.issubset(ids) or self.during_id not in ids:
+            rows = [row for row in r.body if row["transactionId"] == self.during_id]
+            completed = [row for row in rows if row["eventType"] == "TRANSFER_COMPLETED"]
+            if not self.previous_ids.issubset({row["id"] for row in r.body}) or not completed:
                 return None
-            self._require(ids.count(self.during_id) == 1, "Recovered History includes a duplicate.")
+            event_ids = [row["eventId"] for row in rows if row.get("eventId")]
+            self._require(len(completed) == 1 and len(event_ids) == len(set(event_ids)),
+                          "Recovered History includes a duplicate completion or event.")
             return {"http": 200, "transaction_id": self.during_id, "old_rows_retained": len(self.previous_ids),
-                    "rows_for_recovered_transaction": 1}
+                    "terminal_completions": 1, "lifecycle_events": len(rows)}
         return self.wait(recovered, "Old and recovered History records were not both observed.")
+
+    def trace(self):
+        a, b = self.accounts["alice"], self.accounts["bob"]
+        trace_id = str(uuid.uuid4())
+        response = self._request("POST", "/api/transfers", token=a["token"], correlation_id=trace_id, body={
+            "fromAccountNumber": a["number"], "toAccountNumber": b["number"],
+            "amount": 1300, "description": "TH9-10 Correlation ID demo",
+        })
+        self._require(response.status == 200 and response.headers.get("X-Request-Id") == trace_id,
+                      "Gateway response did not return the sent Correlation ID.")
+        # Do not persist raw application logs; they may contain unrelated values.
+        transfer = self._compose("logs", "--no-color", "--tail", "300", "transfer-service")
+        account = self._compose("logs", "--no-color", "--tail", "300", "account-service-a", "account-service-b")
+        self._require(f"TH910 transfer request={trace_id} status=200" in transfer, "Transfer trace absent.")
+        matches = sum(f"request={trace_id} status=200" in line and "TH7 account request" in line
+                      for line in account.splitlines())
+        self._require(matches == 2, "Both Account preflight lookups did not log the same Correlation ID.")
+        return {"http": response.status, "correlation_id": trace_id, "transfer_match": True, "account_matches": matches}
 
     def run(self):
         cases = [
@@ -112,6 +134,7 @@ class OutageRun(DeploymentRun):
             ("BANK-12", "Account recovery", self.account_recovery),
             ("BANK-13", "History outage", self.history_outage),
             ("BANK-14", "History recovery", self.history_recovery),
+            ("BANK-16", "Correlation ID through Transfer and Account", self.trace),
         ]
         try:
             for test_id, title, action in cases:
