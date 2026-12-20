@@ -43,6 +43,7 @@ class AccountPreflightTest {
     private TransferKafkaProducer producer;
     private MockMvc mvc;
     private final List<String> paths = new CopyOnWriteArrayList<>();
+    private final List<String> requestIds = new CopyOnWriteArrayList<>();
     private String failureAccount;
     private int upstreamStatus = 200;
     private String upstreamBody;
@@ -63,6 +64,7 @@ class AccountPreflightTest {
             assertEquals("Bearer fixture", exchange.getRequestHeaders().getFirst("Authorization"));
             String rawPath = exchange.getRequestURI().getRawPath();
             paths.add(rawPath);
+            requestIds.add(exchange.getRequestHeaders().getFirst("X-Request-Id"));
             String number = exchange.getRequestURI().getPath().substring("/api/accounts/number/".length());
             boolean fail = number.equals(failureAccount);
             if (fail && slow) {
@@ -88,6 +90,7 @@ class AccountPreflightTest {
         server.start();
         AccountClient client = new AccountClient("http://127.0.0.1:" + server.getAddress().getPort(), 250, 250);
         mvc = MockMvcBuilders.standaloneSetup(new TransferController(new TransferService(repository, producer, client)))
+                .addFilters(new com.nnson128.transfer.filter.TransferRequestTraceFilter())
                 .setControllerAdvice(new GlobalExceptionHandler(), new TransferExceptionHandler(),
                         new com.nnson128.common.security.SecurityExceptionHandler()).build();
     }
@@ -119,6 +122,20 @@ class AccountPreflightTest {
                 .andExpect(jsonPath("$.description").value("TH4 fixture"));
         verify(repository, times(2)).save(any());
         verify(producer).sendEvent(eq("banking.transaction"), any());
+    }
+
+    @Test
+    void forwardsTheSameRequestIdToBothAccountOperations() throws Exception {
+        String id = "0ebf7e08-5f23-4bd0-8fc4-60466b4ba741";
+        when(repository.save(any())).thenAnswer(invocation -> {
+            Transaction tx = invocation.getArgument(0);
+            tx.ensureId();
+            return tx;
+        });
+        mvc.perform(post("/api/transfers").header("X-Request-Id", id)
+                        .contentType(MediaType.APPLICATION_JSON).content(REQUEST))
+                .andExpect(status().isOk()).andExpect(header().string("X-Request-Id", id));
+        assertEquals(List.of(id, id), requestIds);
     }
 
     @ParameterizedTest

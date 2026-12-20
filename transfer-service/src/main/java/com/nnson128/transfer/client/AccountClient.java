@@ -3,6 +3,7 @@ package com.nnson128.transfer.client;
 import com.nnson128.common.dto.AccountDTO;
 import com.nnson128.common.exception.ResourceNotFoundException;
 import com.nnson128.transfer.exception.AccountServiceUnavailableException;
+import com.nnson128.transfer.filter.TransferRequestTraceFilter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.client.loadbalancer.LoadBalanced;
@@ -83,6 +84,14 @@ public class AccountClient {
         try {
             account = client.get().uri(lookup ? "/api/accounts/lookup/{accountNumber}" : "/api/accounts/number/{accountNumber}", accountNumber)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + authentication.getToken().getTokenValue())
+                    .headers(headers -> {
+                        String id = TransferRequestTraceFilter.currentId();
+                        if (id != null) {
+                            headers.set(TransferRequestTraceFilter.HEADER, id);
+                            // Compatibility for the existing Account TH7 tracing in the demo profile.
+                            headers.set("X-TH7-Request-Id", id);
+                        }
+                    })
                     .retrieve()
                     .onStatus(status -> status.value() == 401,
                             (request, response) -> { throw new AuthenticationCredentialsNotFoundException("Authentication required"); })
