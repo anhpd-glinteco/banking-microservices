@@ -25,7 +25,7 @@ Revision kiểm thử `f1a01960`, ngày 20/12/2026. [Compose: 14 ca trên stack 
 
 Bảng trên phản ánh phạm vi các assertion tự động. Các số đo có thể thay đổi theo máy; không công bố log thô, thông tin xác thực hay dữ liệu thật. Bộ Postman TH6 được giữ để tham khảo, không tính nó là kết quả chạy Postman TH9–10. Bằng chứng HTTP TH9–10 đến từ runner Python và test Maven.
 
-**Bản demo:** CI đã giải nén ZIP vào thư mục mới, dựng Docker, đăng nhập và chuyển 100.000 ₫ bằng Chromium, kiểm tra History, rồi dừng/mở lại và xác nhận số dư được giữ. CI này chạy trên Ubuntu. Trên laptop nghiệm thu, WSL mặc định trỏ đến ổ ảo đã mất, nên chưa xác nhận thao tác bấm đúp `START-DEMO.cmd` trên Windows. Cần Docker Desktop chạy, một distro WSL 2 hoạt động đã bật Docker Integration, Python 3 và OpenSSL.
+**Bản demo:** CI đã giải nén ZIP vào thư mục mới, dựng Docker, đăng nhập và chuyển 100.000 ₫ bằng Chromium, kiểm tra History, rồi dừng/mở lại và xác nhận số dư được giữ. CI này chạy trên Ubuntu. Trên laptop nghiệm thu, WSL mặc định trỏ đến ổ ảo đã mất, nên chưa chạy được luồng nghiệp vụ từ nút Windows. Đã gọi file CMD trên Windows và xác nhận nút dừng ở lỗi WSL, không báo khởi động thành công. Cần Docker Desktop chạy, một distro WSL 2 hoạt động đã bật Docker Integration, Python 3 và OpenSSL.
 
 ### Ma trận timeout, retry và phục hồi
 
