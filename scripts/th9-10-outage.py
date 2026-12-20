@@ -171,9 +171,91 @@ class OutageRun(DeploymentRun):
                 "terminal_replay_http": repeat.status, "changed_payload_http": collision.status,
                 "transfer_rows_added": 1}
 
+    def successful_transfer(self):
+        before = self.balances()
+        self.reference_id = self._transfer(1000, frontend=True)
+        after = self.balances()
+        self._require(after == [before[0]-1000, before[1]+1000], "Unexpected successful transfer balance delta.")
+        return {"transaction_id": self.reference_id, "before": list(map(str, before)), "after": list(map(str, after))}
+
+    def read_status(self):
+        r = self._request("GET", f"/api/transfers/{self.reference_id}/status", token=self.accounts["alice"]["token"])
+        self._require(r.status == 200 and r.body.get("id") == self.reference_id
+                      and r.body.get("status") == "SUCCESS", "Wrong status for the owner.")
+        persisted = self._mysql("SELECT status FROM transactions WHERE id='" + str(uuid.UUID(self.reference_id)) + "';",
+                                "bank_transfer")
+        self._require(persisted == r.body["status"], "Status disagrees with database.")
+        return {"http": 200, "status": persisted}
+
+    def read_history(self):
+        def both():
+            for role in ("alice", "bob"):
+                result = self._history(self.accounts[role])
+                if result.status != 200 or not any(
+                        entry["transactionId"] == self.reference_id and entry["eventType"] == "TRANSFER_COMPLETED"
+                        for entry in result.body):
+                    return None
+            return {"http_alice": 200, "http_bob": 200, "transaction_id": self.reference_id}
+        return self.wait(both, "History did not show the completed transaction for both participants.")
+
+    def invalid_transfer(self, expected, **changes):
+        before = self.state()
+        a, b = self.accounts["alice"], self.accounts["bob"]
+        body = {"fromAccountNumber": a["number"], "toAccountNumber": b["number"],
+                "amount": 1000, "description": "TH9-10 invalid fixture"}
+        result = self._request("POST", "/api/transfers", token=a["token"], body={**body, **changes})
+        self._require(result.status == expected, f"Expected HTTP {expected} for invalid transfer, got {result.status}.")
+        self._require(before == self.state(), "Rejected preflight changed balances, rows or Kafka offsets.")
+        return {"http": result.status, "snapshot_unchanged": True}
+
+    def bad_amounts(self):
+        return {"zero": self.invalid_transfer(400, amount=0), "negative": self.invalid_transfer(400, amount=-1000)}
+
+    def self_transfer(self):
+        return self.invalid_transfer(400, toAccountNumber=self.accounts["alice"]["number"])
+
+    def missing_recipient(self):
+        # Verify the fixture is absent before relying on its business outcome.
+        candidate = "99009900990099009900"
+        available = self._request("GET", f"/api/accounts/lookup/{candidate}", token=self.accounts["alice"]["token"])
+        self._require(available.status == 404, "The missing-recipient fixture did not return 404 at Account.")
+        return self.invalid_transfer(404, toAccountNumber=candidate)
+
+    def insufficient_funds(self):
+        before = self.balances()
+        r = self.submit(100000000)
+        self._require(r.status == 200 and isinstance(r.body, dict), "The Saga must receive the insufficient-funds request.")
+        txn_id = r.body["id"]
+        def failed_and_archived():
+            status = self._request("GET", f"/api/transfers/{txn_id}/status", token=self.accounts["alice"]["token"])
+            if status.status != 200 or status.body.get("status") != "FAILED":
+                return None
+            history = self._history(self.accounts["alice"])
+            return history.status == 200 and any(row["transactionId"] == txn_id
+                and row["eventType"] == "TRANSFER_FAILED" for row in history.body)
+        self.wait(failed_and_archived, "The rejected Saga did not settle to FAILED and appear in History.")
+        self._require(before == self.balances(), "Insufficient funds unexpectedly changed balances.")
+        return {"transaction_id": txn_id, "terminal": "FAILED", "balances_unchanged": True}
+
+    def history_authorization(self):
+        a = self.accounts["alice"]
+        self._require(self._history(a).status == 200, "Owner history request was unavailable.")
+        outsider = self._account_info("charlie")
+        denied = self._history(a, token=outsider["token"])
+        self._require(denied.status == 403 and not isinstance(denied.body, list), "History leaked or did not deny access.")
+        return {"owner_http": 200, "outsider_http": 403}
+
     def run(self):
         cases = [
             ("SETUP", "Healthy fixture and two synthetic accounts", self.setup),
+            ("BANK-01", "Transfer successfully through the frontend endpoint", self.successful_transfer),
+            ("BANK-02", "Owner can read matching transaction status", self.read_status),
+            ("BANK-03", "Both participants can see the transfer", self.read_history),
+            ("BANK-04", "Zero or negative transfer rejected without writes", self.bad_amounts),
+            ("BANK-05", "Self transfer rejected without writes", self.self_transfer),
+            ("BANK-06", "Missing recipient rejected without writes", self.missing_recipient),
+            ("BANK-07", "Insufficient funds Saga leaves balances unchanged", self.insufficient_funds),
+            ("BANK-08", "Unrelated user cannot see private history", self.history_authorization),
             ("BANK-10", "Account outage", self.account_outage),
             ("BANK-12", "Account recovery", self.account_recovery),
             ("BANK-13", "History outage", self.history_outage),
@@ -198,7 +280,7 @@ class OutageRun(DeploymentRun):
     def setup(self):
         self._startup()
         self._notification_and_health()
-        self._transfer(1000)  # Establish a non-empty history on a currently working stack.
+
 
 
 def main():

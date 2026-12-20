@@ -253,6 +253,28 @@ class AccountPreflightTest {
     }
 
     @Test
+    void temporaryAndPersistent503DoNotRetryWithinTheSameRequest() throws Exception {
+        failureAccount = "002";
+        upstreamStatus = 503;
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            paths.clear();
+            assertUnavailable();
+            assertEquals(List.of("/api/accounts/number/001", "/api/accounts/lookup/002"), paths);
+        }
+        upstreamStatus = 200;
+        paths.clear();
+        when(repository.save(any())).thenAnswer(invocation -> {
+            Transaction tx = invocation.getArgument(0);
+            tx.ensureId();
+            return tx;
+        });
+        mvc.perform(post("/api/transfers").contentType(MediaType.APPLICATION_JSON).content(REQUEST))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PROCESSING"));
+        assertEquals(List.of("/api/accounts/number/001", "/api/accounts/lookup/002"), paths);
+        verify(producer, times(1)).sendEvent(eq("banking.transaction"), any());
+    }
+
+    @Test
     void refusedConnectionIsSafe503() throws Exception {
         server.stop(0);
         assertUnavailable();

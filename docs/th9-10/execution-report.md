@@ -38,3 +38,6 @@ Ghi từng case ở một dòng riêng: ID, expected, actual, HTTP status (nếu
 ### BANK-09 · Trước/sau ở lớp HTTP stub
 
 Bốn test baseline fail: lặp cùng key ở trạng thái PROCESSING/SUCCESS/FAILED không trả bản ghi cũ, khác payload không trả 409. Sau khi bổ sung key theo tài khoản gửi, kiểm tra xung đột và ràng buộc unique, suite Transfer trên Java 17 pass 45/45. Có ca mô phỏng tranh chấp unique và xác nhận bên thua không phát event lần hai. Đây là bằng chứng stub; ca Compose cần đối chiếu lại số dư, row, offset và HTTP sau khi giao dịch hoàn tất.
+
+- [Run 50647468314, revision `97422bd`](https://github.com/anhpd-glinteco/banking-microservices/actions/runs/50647468314): BANK-10/12/13/14/16 đều PASS trên Compose thật. Đây là bản trước khi thêm ca gửi lặp và mở rộng luồng API; cần CI lại theo SHA bàn giao.
+- Lượt Transfer mới nhất tại chỗ với Java 17: **46/46**, không skip. Stub bao phủ BANK-11 (timeout → 503, không ghi/phát) và BANK-15 (hai lượt thất bại tách biệt không tự retry, lượt mới phục hồi sau khi Provider trả 200).
