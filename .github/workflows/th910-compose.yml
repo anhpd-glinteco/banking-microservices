@@ -1,0 +1,57 @@
+name: TH9-10 Compose outage checks
+on:
+  push:
+    branches: [feat/th9-10-demo-handoff]
+    paths:
+      - .github/workflows/th910-compose.yml
+      - scripts/th9-10-outage.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TH8_STATE_ROOT: ${{ runner.temp }}/bank-th910
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Start isolated stack
+        run: |
+          bash scripts/th8.sh init th910-ci
+          bash scripts/th8.sh up th910-ci
+      - name: Check Account and History outage/recovery
+        run: |
+          python3 scripts/th9-10-outage.py \
+            --env-file "$TH8_STATE_ROOT/th910-ci/.env" \
+            --compose-file "$PWD/compose.th8.yml" \
+            --project-name bank-th8-th910-ci \
+            --output-directory "$RUNNER_TEMP/th910-evidence"
+      - name: Publish case statuses without request data
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          p = Path(os.environ['RUNNER_TEMP']) / 'th910-evidence/e2e-summary.json'
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as out:
+              if not p.is_file():
+                  print('No runtime evidence was produced; cases not run.', file=out)
+              else:
+                  result = json.loads(p.read_text())
+                  for case in result['cases']:
+                      print(f"- {case['id']}: {case['result']}", file=out)
+                  for case in result['not_run']:
+                      print(f"- {case}: NOT_RUN", file=out)
+          PY
+      - name: Stop isolated stack
+        if: always()
+        run: |
+          if [[ -s "$TH8_STATE_ROOT/th910-ci/.env" ]]; then
+            bash scripts/th8.sh status th910-ci
+            bash scripts/th8.sh down th910-ci
+          fi
