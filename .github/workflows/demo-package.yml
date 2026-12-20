@@ -1,0 +1,61 @@
+name: Demo ZIP acceptance
+on:
+  push:
+    branches: [main, feat/th9-10-demo-handoff]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-zip-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  portable:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Create and extract exact revision
+        run: |
+          git archive --format=zip --prefix=Banking-Demo/ -o "$RUNNER_TEMP/Banking-Demo-Windows.zip" HEAD
+          mkdir -p "$RUNNER_TEMP/Clean install"
+          unzip -q "$RUNNER_TEMP/Banking-Demo-Windows.zip" -d "$RUNNER_TEMP/Clean install"
+          cd "$RUNNER_TEMP/Clean install/Banking-Demo"
+          test -f START-DEMO.cmd && test -f STOP-DEMO.cmd && test -f BAT-DAU.html
+          python3 scripts/test-demo-seed.py -v
+      - name: Install the Chromium verification tool
+        run: |
+          npm install --prefix "$RUNNER_TEMP/banking-browser" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/banking-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: First launch and real transfer
+        run: |
+          cd "$RUNNER_TEMP/Clean install/Banking-Demo"
+          export XDG_STATE_HOME="$RUNNER_TEMP/demo-state"
+          export DEMO_QUIET=1
+          bash scripts/demo.sh start
+          export NODE_PATH="$RUNNER_TEMP/banking-browser/node_modules"
+          node scripts/demo-browser.cjs "$XDG_STATE_HOME/bank-defense/defense/demo-users.json"
+          python3 scripts/demo-verify.py "$XDG_STATE_HOME/bank-defense/defense/.env" 49900000
+      - name: Restart and verify saved data
+        run: |
+          cd "$RUNNER_TEMP/Clean install/Banking-Demo"
+          export XDG_STATE_HOME="$RUNNER_TEMP/demo-state"
+          export DEMO_QUIET=1
+          bash scripts/demo.sh stop
+          bash scripts/demo.sh start
+          python3 scripts/demo-verify.py "$XDG_STATE_HOME/bank-defense/defense/.env" 49900000
+      - name: Stop the demo
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/Clean install/Banking-Demo"
+          export XDG_STATE_HOME="$RUNNER_TEMP/demo-state"
+          bash scripts/demo.sh stop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Banking-Demo-Windows
+          path: ${{ runner.temp }}/Banking-Demo-Windows.zip
+          if-no-files-found: error
