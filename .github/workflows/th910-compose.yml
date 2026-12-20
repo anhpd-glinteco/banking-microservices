@@ -14,18 +14,18 @@ jobs:
   compose:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      TH8_STATE_ROOT: ${{ runner.temp }}/bank-th910
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Start isolated stack
         run: |
+          export TH8_STATE_ROOT="$RUNNER_TEMP/bank-th910"
           bash scripts/th8.sh init th910-ci
           bash scripts/th8.sh up th910-ci
       - name: Check Account and History outage/recovery
         run: |
+          export TH8_STATE_ROOT="$RUNNER_TEMP/bank-th910"
           python3 scripts/th9-10-outage.py \
             --env-file "$TH8_STATE_ROOT/th910-ci/.env" \
             --compose-file "$PWD/compose.th8.yml" \
@@ -51,7 +51,9 @@ jobs:
       - name: Stop isolated stack
         if: always()
         run: |
+          export TH8_STATE_ROOT="$RUNNER_TEMP/bank-th910"
           if [[ -s "$TH8_STATE_ROOT/th910-ci/.env" ]]; then
             bash scripts/th8.sh status th910-ci
             bash scripts/th8.sh down th910-ci
           fi
+
