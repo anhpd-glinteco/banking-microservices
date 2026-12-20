@@ -34,3 +34,7 @@ Ghi từng case ở một dòng riêng: ID, expected, actual, HTTP status (nếu
 
 - [Run 50646587688, revision `b0f3375`](https://github.com/anhpd-glinteco/banking-microservices/actions/runs/50646587688): Compose dựng thành công; BANK-10, BANK-12, BANK-13 **PASS**; BANK-14 **FAIL** tại assertion đếm mọi event theo transaction ID. BANK-16 chưa có trong revision này.
 - History ghi nhiều event của cùng Saga. Đã sửa oracle BANK-14: chỉ đếm một event kết thúc `TRANSFER_COMPLETED`, không lặp event ID, vẫn giữ từng dòng lịch sử cũ. Chờ chạy lại; không đổi PASS cho kết quả cũ.
+
+### BANK-09 · Trước/sau ở lớp HTTP stub
+
+Bốn test baseline fail: lặp cùng key ở trạng thái PROCESSING/SUCCESS/FAILED không trả bản ghi cũ, khác payload không trả 409. Sau khi bổ sung key theo tài khoản gửi, kiểm tra xung đột và ràng buộc unique, suite Transfer trên Java 17 pass 45/45. Có ca mô phỏng tranh chấp unique và xác nhận bên thua không phát event lần hai. Đây là bằng chứng stub; ca Compose cần đối chiếu lại số dư, row, offset và HTTP sau khi giao dịch hoàn tất.

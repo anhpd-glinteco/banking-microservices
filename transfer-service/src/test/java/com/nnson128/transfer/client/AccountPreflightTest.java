@@ -139,6 +139,71 @@ class AccountPreflightTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"PROCESSING", "SUCCESS", "FAILED"})
+    void sameKeyReplaysExistingIntentWithoutSavingOrPublishing(String state) throws Exception {
+        String key = "7d040ac7-1329-4f46-af29-0500c4eff83d";
+        Transaction original = Transaction.builder().id("existing").status(state)
+                .fromAccountNumber("001").toAccountNumber("002").amount(new java.math.BigDecimal("1000.00"))
+                .description("TH4 fixture").build();
+        when(repository.findByFromAccountNumberAndIdempotencyKey("001", key)).thenReturn(Optional.of(original));
+        mvc.perform(post("/api/transfers").header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON).content(REQUEST))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value("existing"))
+                .andExpect(jsonPath("$.status").value(state));
+        verify(repository, never()).saveAndFlush(any());
+        assertNoWrites();
+    }
+
+    @Test
+    void sameKeyWithDifferentIntentReturnsConflict() throws Exception {
+        String key = "7d040ac7-1329-4f46-af29-0500c4eff83d";
+        Transaction original = Transaction.builder().id("existing").status("SUCCESS")
+                .fromAccountNumber("001").toAccountNumber("002").amount(new java.math.BigDecimal("3000.00"))
+                .description("TH4 fixture").build();
+        when(repository.findByFromAccountNumberAndIdempotencyKey("001", key)).thenReturn(Optional.of(original));
+        mvc.perform(post("/api/transfers").header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON).content(REQUEST))
+                .andExpect(status().isConflict());
+        verify(repository, never()).saveAndFlush(any());
+        assertNoWrites();
+    }
+
+    @Test
+    void newIntentPersistsOnceBeforePublishing() throws Exception {
+        String key = "7d040ac7-1329-4f46-af29-0500c4eff83d";
+        when(repository.saveAndFlush(any())).thenAnswer(invocation -> {
+            Transaction transfer = invocation.getArgument(0);
+            transfer.ensureId();
+            assertEquals(key, transfer.getIdempotencyKey());
+            return transfer;
+        });
+        mvc.perform(post("/api/transfers").header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON).content(REQUEST))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PROCESSING"))
+                .andExpect(jsonPath("$.idempotencyKey").doesNotExist());
+        var ordered = inOrder(repository, producer);
+        ordered.verify(repository).saveAndFlush(any());
+        ordered.verify(producer).sendEvent(eq("banking.transaction"), any());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void concurrentWinnerIsReturnedWithoutSecondPublish() throws Exception {
+        String key = "7d040ac7-1329-4f46-af29-0500c4eff83d";
+        Transaction winner = Transaction.builder().id("winner").status("PROCESSING")
+                .fromAccountNumber("001").toAccountNumber("002").amount(new java.math.BigDecimal("1000"))
+                .description("TH4 fixture").build();
+        when(repository.findByFromAccountNumberAndIdempotencyKey("001", key))
+                .thenReturn(Optional.empty(), Optional.of(winner));
+        when(repository.saveAndFlush(any())).thenThrow(new org.springframework.dao.DataIntegrityViolationException("duplicate"));
+        mvc.perform(post("/api/transfers").header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON).content(REQUEST))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value("winner"));
+        verify(repository, times(1)).saveAndFlush(any());
+        assertNoWrites();
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"PENDING", "PROCESSING"})
     void duplicateStillChecksSenderBeforeReturningWithoutWrites(String status) throws Exception {
         Transaction existing = Transaction.builder().id("existing").status(status).build();

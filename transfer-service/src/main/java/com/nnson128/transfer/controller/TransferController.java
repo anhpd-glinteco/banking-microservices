@@ -17,8 +17,9 @@ public class TransferController {
     private final TransferService transferService;
 
     @PostMapping
-    public Transaction initiateTransfer(@NotNull @Valid @RequestBody TransferRequestDTO request) {
-        return transferService.initiateTransfer(request);
+    public Transaction initiateTransfer(@NotNull @Valid @RequestBody TransferRequestDTO request,
+            @RequestHeader(name = "Idempotency-Key", required = false) String key) {
+        return transferService.initiateTransfer(request, key);
     }
 
     @GetMapping("/{transactionId}/status")

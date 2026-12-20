@@ -28,3 +28,7 @@
 **Truy vết đề:** 7 kịch bản §8.2 lần lượt là BANK-01–03, 06, 10/13, 11, 09, 12/14 và 16. §8.1 yêu cầu tối thiểu 5 API, 5 nghiệp vụ, 5 tích hợp, 3 negative, 2 failure và 1 recovery. Chỉ tính ca có bằng chứng đúng lớp; BANK-10 và BANK-13 cần hai dependency thật dừng độc lập.
 
 **Bộ nộp:** Test Case và Test Execution Report; Postman collection đã chạy; ma trận timeout/retry/fallback; Health/Actuator và phân tích log ≥2 lỗi; báo cáo failure/recovery có snapshot; một cải tiến có kết quả trước/sau. Bộ API cũ nằm ở [integration/postman](../../integration/postman/); không coi chạy bộ ấy là nghiệm thu TH9–10.
+
+### Contract bổ sung cho BANK-09
+
+API `POST /api/transfers` hỗ trợ header `Idempotency-Key` (UUID thường): giữ cùng key cho cùng ý định của cùng người gửi; cùng key/cùng payload trả ID cũ và không phát lại event; cùng key/khác payload trả 409. Ý định khác phải dùng key mới kể cả cùng người nhận và số tiền. Không tự gửi lại POST. Client cũ không gửi header chỉ dùng hành vi chống trùng tạm thời đã có và chưa được bảo đảm sau trạng thái cuối. Bộ Compose kiểm tra lần gọi lại ngay và lần gọi sau SUCCESS; suite stub giữ chính xác các trạng thái PROCESSING, SUCCESS và FAILED. Cải tiến này không thay thế outbox hoặc khả năng xử lý lỗi Kafka giữa DB và phát event.

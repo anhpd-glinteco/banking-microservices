@@ -93,6 +93,7 @@ class AcceptanceRun:
         request_id: str | None = None,
         origin: str | None = None,
         correlation_id: str | None = None,
+        intent_key: str | None = None,
     ) -> HttpResult:
         headers = {"Accept": "application/json"}
         if origin:
@@ -103,6 +104,8 @@ class AcceptanceRun:
             headers["X-TH7-Request-Id"] = request_id
         if correlation_id:
             headers["X-Request-Id"] = correlation_id
+        if intent_key:
+            headers["Idempotency-Key"] = intent_key
         data = None
         if body is not None:
             headers["Content-Type"] = "application/json"

@@ -127,6 +127,50 @@ class OutageRun(DeploymentRun):
         self._require(matches == 2, "Both Account preflight lookups did not log the same Correlation ID.")
         return {"http": response.status, "correlation_id": trace_id, "transfer_match": True, "account_matches": matches}
 
+    def replay(self):
+        a, b = self.accounts["alice"], self.accounts["bob"]
+        key = str(uuid.uuid4())
+        amount = 1301
+        body = {"fromAccountNumber": a["number"], "toAccountNumber": b["number"],
+                "amount": amount, "description": "TH9-10 repeated intent"}
+        before = self.state()
+
+        def submit(payload):
+            return self._request("POST", "/api/transfers", token=a["token"], intent_key=key, body=payload)
+
+        first = submit(body)
+        self._require(first.status == 200 and isinstance(first.body, dict), "First keyed request failed.")
+        txn_id = first.body["id"]
+        replay = submit(body)
+        self._require(replay.status == 200 and replay.body["id"] == txn_id, "Immediate replay created a second intent.")
+
+        def finished():
+            r = self._request("GET", f"/api/transfers/{txn_id}/status", token=a["token"])
+            return r.status == 200 and isinstance(r.body, dict) and r.body.get("status") == "SUCCESS"
+
+        self.wait(finished, "Keyed transfer did not reach SUCCESS.")
+
+        def archived():
+            r = self._history(a)
+            return r.status == 200 and isinstance(r.body, list) and any(
+                row["transactionId"] == txn_id and row["eventType"] == "TRANSFER_COMPLETED" for row in r.body)
+
+        self.wait(archived, "History did not record the keyed transfer completion.")
+        terminal = self.state()
+        repeat = submit(body)
+        self._require(repeat.status == 200 and repeat.body["id"] == txn_id
+                      and repeat.body["status"] == "SUCCESS", "Terminal replay did not return the original transfer.")
+        collision = submit({**body, "amount": amount + 1})
+        self._require(collision.status == 409, "Different payload with the same key must return 409.")
+        self._require(terminal == self.state(), "Replay or collision changed ledger rows, balances or offsets.")
+        self._require(terminal["transfer_rows"] == before["transfer_rows"] + 1, "Expected only one transfer row.")
+        a_before, b_before = map(Decimal, before["balances"])
+        self._require(list(map(Decimal, terminal["balances"])) == [a_before-amount, b_before+amount],
+                      "The keyed transfer did not change each balance exactly once.")
+        return {"transaction_id": txn_id, "immediate_replay_state": replay.body["status"],
+                "terminal_replay_http": repeat.status, "changed_payload_http": collision.status,
+                "transfer_rows_added": 1}
+
     def run(self):
         cases = [
             ("SETUP", "Healthy fixture and two synthetic accounts", self.setup),
@@ -134,6 +178,7 @@ class OutageRun(DeploymentRun):
             ("BANK-12", "Account recovery", self.account_recovery),
             ("BANK-13", "History outage", self.history_outage),
             ("BANK-14", "History recovery", self.history_recovery),
+            ("BANK-09", "Repeat the same transfer intent before and after terminal state", self.replay),
             ("BANK-16", "Correlation ID through Transfer and Account", self.trace),
         ]
         try:
