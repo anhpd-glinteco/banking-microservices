@@ -519,17 +519,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main()…3342 tokens truncated… 23/11 ghi ca dựng từ ZIP và chuyển tiền trên UI đã PASS ở revision đó.
-- TH9–10, lượt baseline cục bộ: stub timeout và stub trả 503 có kết quả exit 0; ca chuyển cùng request ID sang hai thao tác Account exit 1. Đây là bằng chứng stub, không chứng minh hai service thật đã liên kết log.
-- Các lần dựng Compose baseline TH9–10 có lượt `up` hoặc `init` exit 1. Chưa có kết quả khép kín để kết luận outage/recovery trên hai Provider.
-
-### Khi chạy lại
-
-Ghi từng case ở một dòng riêng: ID, expected, actual, HTTP status (nếu có), trạng thái, evidence, nguyên nhân nếu fail, và lần chạy lại. Ghi SHA, môi trường, project, thời gian, lệnh và exit code. Loại thông tin xác thực và dữ liệu cá nhân khỏi bằng chứng trước khi chia sẻ. Dùng `BLOCKED` khi thiếu điều kiện, `NOT_RUN` khi chưa chạy; không gộp hai loại hoặc biến thành PASS. Không tự retry thao tác chuyển tiền.
-
-### BANK-16 · Kết quả trước/sau ở lớp HTTP stub
-
-- Baseline: chạy đúng test `AccountPreflightTest#forwardsTheSameRequestIdToBothAccountOperations` trên mã Transfer cũ, 1 ca fail vì response thiếu `X-Request-Id`.
-- Thay đổi: Transfer nhận UUID hợp lệ hoặc tự tạo ID, trả ID trong response và truyền cùng ID sang hai lượt tra Account. Trong cấu hình demo, dùng cả tên header cũ để Account tiếp tục ghi log qua bộ trace sẵn có. Không đổi chính sách retry hay quyền truy cập.
-- Sau sửa: chạy `mvn -f transfer-service/pom.xml test` trên Java 17 (môi trường thử nạp Byte Buddy bằng `-javaagent`), 39/39 test, 0 lỗi/skip. Test kiểm tra cả response và hai request đi đến HTTP stub.
-- Mức Compose thật: workflow **TH9-10 Compose outage checks** chạy thêm BANK-16, chỉ xác nhận đạt khi quan sát cùng UUID ở response và log của cả Transfer lẫn Account.
+    raise SystemExit(main())

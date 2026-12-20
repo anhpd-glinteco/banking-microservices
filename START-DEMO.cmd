@@ -8,3 +8,6 @@ if errorlevel 1 (
   exit /b 1
 )
 start "" "http://127.0.0.1:25173"
+echo.
+echo Keep this window open to read the demo login and the recipient number.
+pause

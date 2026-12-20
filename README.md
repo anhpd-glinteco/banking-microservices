@@ -38,10 +38,10 @@ Transfer và History tìm Account qua Eureka và Spring Cloud LoadBalancer. Hai 
 
 ## Chạy demo trên Windows
 
-1. Bật **Docker Desktop** với WSL 2 và WSL Integration cho distro mặc định. Tải mã về, giải nén toàn bộ ZIP.
+1. Bật **Docker Desktop**, dùng một distro WSL 2 đã bật WSL Integration, có Python 3 và OpenSSL (ví dụ Ubuntu). Giải nén toàn bộ ZIP và mở [hướng dẫn một trang](BAT-DAU.html).
 2. Mở `START-DEMO.cmd` ngay trong thư mục giải nén. Lần đầu cần Internet để tải image và build.
-3. Giao diện mở ở `http://127.0.0.1:25173`. Đăng ký thử bằng địa chỉ `demo@example.invalid`, xem OTP ở `http://127.0.0.1:28025`, đăng nhập. Chuẩn bị hai tài khoản demo và số dư thử trước buổi trình bày; launcher chưa tự tạo tài khoản.
-4. Dùng `STOP-DEMO.cmd` để dừng, giữ dữ liệu. Demo dùng project Compose `bank-th8-defense` và chỉ mở cổng localhost. Không dùng cho dữ liệu thật.
+3. Launcher tự dựng hệ thống, chuẩn bị hai tài khoản mẫu và số dư, xác minh đăng nhập rồi mở web. Đăng nhập bằng Alice theo thông tin hiện trong cửa sổ Start; nhập số tài khoản Bob để thử chuyển 100.000 ₫. Không cần tự đăng ký hoặc nhập OTP.
+4. Dùng `STOP-DEMO.cmd` để dừng, giữ dữ liệu. Chạy lại Start không cấp vốn lần hai, tài khoản và số dư đang có được giữ nguyên. Demo dùng project Compose `bank-th8-defense` và chỉ mở cổng localhost. Không dùng cho dữ liệu thật.
 
 Nếu Docker đã chạy mà script vẫn báo chưa sẵn sàng, kiểm tra distro mặc định bằng `wsl -l -v`, rồi xem Docker Desktop → Resources → WSL Integration. Dừng các stack dùng trùng cổng hoặc chạy thủ công với bộ cổng riêng theo hướng dẫn dưới đây.
 

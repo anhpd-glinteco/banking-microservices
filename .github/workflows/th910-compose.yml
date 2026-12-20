@@ -2,9 +2,6 @@ name: TH9-10 Compose outage checks
 on:
   push:
     branches: [feat/th9-10-demo-handoff]
-    paths:
-      - .github/workflows/th910-compose.yml
-      - scripts/th9-10-outage.py
   workflow_dispatch:
 
 permissions:
@@ -56,4 +53,3 @@ jobs:
             bash scripts/th8.sh status th910-ci
             bash scripts/th8.sh down th910-ci
           fi
-

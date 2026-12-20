@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Banking Microservices · Bắt đầu demo</title>
+<style>
+body{margin:0;font:17px/1.6 system-ui,sans-serif;background:#f4f7fa;color:#152638}
+main{max-width:720px;margin:5vh auto;padding:clamp(20px,6vw,52px);background:white;border-radius:20px}
+h1{line-height:1.15} h2{font-size:1.2em;margin-top:1.6em}
+small{color:#465b70} code{background:#edf2f8;padding:.15em .35em;border-radius:4px}
+a{color:#0b538d} li{margin:.4em 0} aside{padding:.8em 1em;background:#edf5fc;border-radius:8px}
+</style>
+<main>
+<small>NHÓM 14 · DEMO CỤC BỘ</small>
+<h1>Banking Microservices</h1>
+<p>Mô phỏng chuyển tiền, kiểm tra số dư và xem lịch sử trên một hệ thống ngân hàng gồm nhiều dịch vụ.</p>
+<h2>Mở demo</h2>
+<ol>
+<li>Giải nén ZIP. Mở Docker Desktop và chờ Docker chạy.</li>
+<li>Bấm đúp <code>START-DEMO.cmd</code>, rồi chờ trình duyệt tự mở. Lần đầu cần mạng để tải và dựng các thành phần.</li>
+<li>Đăng nhập Alice bằng tên và mật khẩu trong cửa sổ Start. Thông tin demo được tạo sẵn, không phải đăng ký hay nhập OTP.</li>
+</ol>
+<aside>Máy Windows cần Docker Desktop và một distro WSL 2 mặc định (ví dụ Ubuntu), đã bật Docker WSL Integration, có Python 3 và OpenSSL. Không cần cài Java, Maven hoặc Node lên Windows.</aside>
+<h2>Trình bày trong 3 phút</h2>
+<ol>
+<li>Nhìn số dư của Alice, rồi chuyển <strong>100.000 ₫</strong> cho Bob. Số tài khoản Bob nằm trong cửa sổ Start.</li>
+<li>Đợi giao dịch thành công. Mở <strong>Lịch sử</strong> và đối chiếu biến động số dư.</li>
+<li>Nếu cần giải thích kiến trúc, mở <a href="http://127.0.0.1:28761">Eureka</a> để xem hai instance Account.</li>
+</ol>
+<p><a href="http://127.0.0.1:25173">Mở lại trang ngân hàng</a> · <a href="http://127.0.0.1:28025">Mailpit dành cho phần hỏi đáp về OTP</a></p>
+<p><strong>Dừng:</strong> bấm đúp <code>STOP-DEMO.cmd</code>. Mở lại bằng Start sẽ giữ nguyên dữ liệu. Tất cả tài khoản và số tiền chỉ dùng để minh họa.</p>
+</main>
+</html>
