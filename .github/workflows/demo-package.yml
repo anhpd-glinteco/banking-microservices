@@ -1,7 +1,7 @@
 name: Demo ZIP acceptance
 on:
   push:
-    branches: [feat/th9-10-demo-handoff]
+    branches: [main, feat/th9-10-demo-handoff]
   workflow_dispatch:
 
 permissions:
@@ -23,13 +23,19 @@ jobs:
           cd "$RUNNER_TEMP/Clean install/Banking-Demo"
           test -f START-DEMO.cmd && test -f STOP-DEMO.cmd && test -f BAT-DAU.html
           python3 scripts/test-demo-seed.py -v
+      - name: Install the Chromium verification tool
+        run: |
+          npm install --prefix "$RUNNER_TEMP/banking-browser" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/banking-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: First launch and real transfer
         run: |
           cd "$RUNNER_TEMP/Clean install/Banking-Demo"
           export XDG_STATE_HOME="$RUNNER_TEMP/demo-state"
           export DEMO_QUIET=1
           bash scripts/demo.sh start
-          python3 scripts/demo-verify.py "$XDG_STATE_HOME/bank-defense/defense/.env" 50000000 --transfer
+          export NODE_PATH="$RUNNER_TEMP/banking-browser/node_modules"
+          node scripts/demo-browser.cjs "$XDG_STATE_HOME/bank-defense/defense/demo-users.json"
+          python3 scripts/demo-verify.py "$XDG_STATE_HOME/bank-defense/defense/.env" 49900000
       - name: Restart and verify saved data
         run: |
           cd "$RUNNER_TEMP/Clean install/Banking-Demo"

@@ -41,3 +41,5 @@ Bốn test baseline fail: lặp cùng key ở trạng thái PROCESSING/SUCCESS/F
 
 - [Run 50647468314, revision `97422bd`](https://github.com/anhpd-glinteco/banking-microservices/actions/runs/50647468314): BANK-10/12/13/14/16 đều PASS trên Compose thật. Đây là bản trước khi thêm ca gửi lặp và mở rộng luồng API; cần CI lại theo SHA bàn giao.
 - Lượt Transfer mới nhất tại chỗ với Java 17: **46/46**, không skip. Stub bao phủ BANK-11 (timeout → 503, không ghi/phát) và BANK-15 (hai lượt thất bại tách biệt không tự retry, lượt mới phục hồi sau khi Provider trả 200).
+
+- [Demo ZIP run 50647468410, revision `97422bd`](https://github.com/anhpd-glinteco/banking-microservices/actions/runs/50647468410): lượt chạy lại dựng từ ZIP sạch trên Linux, tạo hai tài khoản, chuyển tiền qua frontend proxy và chạy lại Start/Stop giữ số dư; GitHub đã tạo artifact. Lượt đầu gặp HTTP 429 ở Maven, không phải lỗi nghiệp vụ. Luồng Chromium có kiểm tra thao tác UI được bổ sung cho lượt kế tiếp. Không phải test bấm file CMD trên Windows.

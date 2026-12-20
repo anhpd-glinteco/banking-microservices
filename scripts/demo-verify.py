@@ -41,7 +41,7 @@ def main():
         run._require(after == [before[0] - 100000, before[1] + 100000], "Demo transfer balance delta is wrong.")
         print("PASS: GUI endpoint, both logins, transfer via frontend proxy, final balances, History.")
     else:
-        print("PASS: both logins and balance persist after restart.")
+        print("PASS: both logins and the expected persisted balance.")
 
 
 if __name__ == "__main__":
