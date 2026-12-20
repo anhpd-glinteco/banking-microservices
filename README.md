@@ -36,6 +36,17 @@ Transfer và History tìm Account qua Eureka và Spring Cloud LoadBalancer. Hai 
 | `compose.th8.yml`, `database/th8/`, `scripts/th8.sh` | Đóng gói, tạo schema và vận hành môi trường demo |
 | `docs/`, `integration/` | Thiết kế, runbook và tài liệu kiểm thử |
 
+## Chạy demo trên Windows
+
+1. Bật **Docker Desktop** với WSL 2 và WSL Integration cho distro mặc định. Tải mã về, giải nén toàn bộ ZIP.
+2. Mở `START-DEMO.cmd` ngay trong thư mục giải nén. Lần đầu cần Internet để tải image và build.
+3. Giao diện mở ở `http://127.0.0.1:25173`. Đăng ký thử bằng địa chỉ `demo@example.invalid`, xem OTP ở `http://127.0.0.1:28025`, đăng nhập. Chuẩn bị hai tài khoản demo và số dư thử trước buổi trình bày; launcher chưa tự tạo tài khoản.
+4. Dùng `STOP-DEMO.cmd` để dừng, giữ dữ liệu. Demo dùng project Compose `bank-th8-defense` và chỉ mở cổng localhost. Không dùng cho dữ liệu thật.
+
+Nếu Docker đã chạy mà script vẫn báo chưa sẵn sàng, kiểm tra distro mặc định bằng `wsl -l -v`, rồi xem Docker Desktop → Resources → WSL Integration. Dừng các stack dùng trùng cổng hoặc chạy thủ công với bộ cổng riêng theo hướng dẫn dưới đây.
+
+TH9–10: [Test Cases](docs/th9-10/test-cases.md) · [Test Execution Report](docs/th9-10/execution-report.md). Trạng thái kiểm thử được ghi theo revision, không tính lại kết quả TH8 thành kết quả TH9–10.
+
 ## Cài đặt và chạy trên máy
 
 | Cách chạy | Dùng khi |
@@ -60,10 +71,10 @@ docker compose version
 
 ### 2. Vào đúng thư mục mã nguồn TH8
 
-**Nếu tải từ GitHub**, clone nhánh đã tích hợp TH8. Nhánh mặc định `main` chứa phần nền dự án.
+**Nếu tải từ GitHub**, clone repository và kiểm tra thư mục chứa `compose.th8.yml`. Chỉ dùng revision có đủ tệp TH8.
 
 ```bash
-git clone --branch feat/bank-service-discovery https://github.com/anhpd-glinteco/banking-microservices.git
+git clone https://github.com/anhpd-glinteco/banking-microservices.git
 cd banking-microservices
 ```
 
@@ -177,4 +188,3 @@ Lệnh `test` chủ động dừng và khởi động lại dịch vụ trong pr
 | TH4 | [Thiết kế dữ liệu và dịch vụ](docs/data-and-service-design.md) · [Hướng dẫn dữ liệu](docs/database-migration.md) · [Bằng chứng](evidence/README.md) |
 | TH6 | [Thiết kế tích hợp REST](https://github.com/anhpd-glinteco/banking-microservices/blob/feat/bank-service-discovery/integration/integration-design.md) · [Kết quả kiểm thử](https://github.com/anhpd-glinteco/banking-microservices/blob/feat/bank-service-discovery/integration/test-results.md) |
 | TH7 | [Service Discovery và kết quả kiểm thử](https://github.com/anhpd-glinteco/banking-microservices/blob/feat/bank-service-discovery/docs/th7-service-discovery.md) |
-
