@@ -1,7 +1,7 @@
 name: TH9-10 Compose outage checks
 on:
   push:
-    branches: [feat/th9-10-demo-handoff]
+    branches: [main, feat/th9-10-demo-handoff]
   workflow_dispatch:
 
 permissions:
