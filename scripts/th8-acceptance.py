@@ -60,9 +60,22 @@ class DeploymentRun(AcceptanceRun):
         body, status = output.rsplit("\n", 1)
         return int(status), json.loads(body)
 
+    def _wait_account_route(self):
+        # A service can be visible in Eureka before the Gateway refreshes its discovery cache.
+        # Poll a read-only public endpoint; never repeat OTP or transfer POST to warm the route.
+        deadline = time.monotonic() + 90
+        result = None
+        while time.monotonic() < deadline:
+            result = self._request("GET", "/api/accounts/check-exists?email=readiness%40example.invalid")
+            if result.status == 200 and isinstance(result.body, dict):
+                return
+            time.sleep(2)
+        raise AssertionError(f"Account route not ready through Gateway (last HTTP {result.status if result else 0}).")
+
     def _startup(self):
         info = self._tc01()
         self._healthy()
+        self._wait_account_route()
         self._require(self._request("GET", "/", base=self.frontend).status == 200, "The frontend did not serve its index.")
         self._capture_ps("compose-ps.txt")
         return info

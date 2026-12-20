@@ -119,6 +119,7 @@ def main():
         if run.run_id != "defense" or run.environment["FRONTEND_HOST_PORT"] != "25173":
             raise DemoError("The saved configuration does not match the demo launcher.")
         run._wait_registered(2)
+        run._wait_account_route()
         if run._request("GET", "/", base=run.frontend).status != 200:
             raise DemoError("The demo web page did not respond.")
         users, accounts = run_seed(run, args.env_file.parent / "demo-users.json")
